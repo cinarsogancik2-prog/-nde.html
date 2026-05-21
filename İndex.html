@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kimya Sınavı</title>
+
+<style>
+body{
+margin:0;
+font-family:Arial;
+background: #000000;
+color:white;
+overflow:hidden;
+}
+
+/* PARLAK NEON ARKA PLAN CANVAS */
+#bg-canvas {
+position: absolute;
+top: 0;
+left: 0;
+width: 100%;
+height: 100%;
+z-index: 0;
+pointer-events: none;
+filter: drop-shadow(0 0 8px #00ffcc) drop-shadow(0 0 20px #00ffcc);
+}
+
+/* SCREEN */
+.screen{
+position:absolute;
+width:100%;
+height:100%;
+display:flex;
+justify-content:center;
+align-items:center;
+flex-direction:column;
+z-index:1;
+}
+
+/* BOX */
+.box{
+width:360px;
+max-height: 88vh;
+background:rgba(10, 10, 10, 0.9);
+padding:20px;
+border-radius:18px;
+text-align:center;
+box-shadow:0 0 30px rgba(0,255,200,0.4);
+backdrop-filter: blur(8px);
+border: 1px solid rgba(0, 255, 200, 0.2);
+overflow-y: auto;
+}
+
+/* Soru Başlığı ve Öncüller Alanı */
+.question-area {
+text-align: left;
+line-height: 1.5;
+margin-bottom: 15px;
+}
+
+.oncul-listesi {
+margin: 10px 0;
+padding-left: 5px;
+list-style-type: none;
+}
+
+.oncul-listesi li {
+margin-bottom: 6px;
+}
+
+/* BUTTON */
+button{
+width:100%;
+padding:12px;
+margin-top:8px;
+border:none;
+border-radius:12px;
+font-weight:bold;
+background:white;
+color:black;
+font-size:14px;
+cursor: pointer;
+transition: transform 0.1s, background 0.2s;
+text-align: left;
+padding-left: 18px;
+}
+
+button:active {
+transform: scale(0.98);
+}
+
+/* Konu Seçim ve Menü Butonları Merkezde Dursun */
+.box h1, .box > button, .nav-container button, .exitBtn, #analysis button {
+text-align: center;
+padding-left: 13px;
+}
+
+/* Şıkların Durum Renkleri */
+button.correct-choice {
+background: #22c55e !important;
+color: white !important;
+}
+
+button.wrong-choice {
+background: #ef4444 !important;
+color: white !important;
+}
+
+/* TOP */
+.top{
+display:flex;
+justify-content:space-between;
+font-weight:bold;
+color:#00ffcc;
+margin-bottom:10px;
+text-shadow: 0 0 5px #00ffcc;
+}
+
+.timer{
+color:yellow;
+text-shadow: 0 0 5px yellow;
+}
+
+/* NAVİGASYON BUTONLARI (İleri - Geri) */
+.nav-container {
+display: flex;
+gap: 10px;
+margin-top: 15px;
+}
+
+.nav-container button {
+margin-top: 0;
+background: #00ffcc;
+color: black;
+flex: 1;
+}
+
+.nav-container button:disabled {
+background: #333 !important;
+color: #777 !important;
+cursor: not-allowed;
+}
+
+/* EXIT BUTTON */
+.exitBtn{
+background:#ef4444;
+color:white;
+margin-top: 15px;
+}
+
+/* POPUP */
+.popup{
+position:fixed;
+top:50%;
+left:50%;
+transform:translate(-50%,-50%);
+font-size:120px;
+display:none;
+z-index:100000;
+pointer-events: none;
+}
+
+.wrong{
+color:#ef4444;
+text-shadow: 0 0 25px #ef4444;
+}
+
+/* SORU ALTINDAKİ ANINDA ÇÖZÜM ALANI */
+.live-solution {
+margin-top: 15px;
+padding: 12px;
+background: rgba(255, 255, 255, 0.1);
+border-left: 4px solid #00ffcc;
+border-radius: 6px;
+text-align: left;
+font-size: 14px;
+line-height: 1.4;
+display: none;
+}
+
+/* KONULAR ACCORDION STYLES */
+.konular-menu {
+text-align: left;
+margin-bottom: 15px;
+background: rgba(255, 255, 255, 0.05);
+border: 1px solid #00ffcc;
+border-radius: 12px;
+padding: 10px;
+box-shadow: inset 0 0 10px rgba(0, 255, 200, 0.2);
+}
+
+.konular-menu summary {
+cursor: pointer;
+font-weight: bold;
+color: #00ffcc;
+outline: none;
+user-select: none;
+text-shadow: 0 0 4px #00ffcc;
+}
+
+.konular-icerik {
+margin-top: 10px;
+font-size: 14px;
+color: #e0e0e0;
+max-height: 200px;
+overflow-y: auto;
+padding-right: 5px;
+}
+
+.konular-icerik details {
+margin-top: 8px;
+border-left: 2px solid #00ffcc;
+padding-left: 8px;
+}
+
+.konular-icerik summary {
+color: white;
+font-size: 14px;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="bg-canvas"></canvas>
+<div id="popup" class="popup wrong">✖</div>
+
+<!-- HOME -->
+<div class="screen" id="home">
+<div class="box">
+<h1 style="text-shadow: 0 0 10px rgba(255,255,255,0.3); text-align: center;">🧪 Kimya Sınavı</h1>
+
+<details class="konular-menu">
+<summary>📚 Konular</summary>
+<div class="konular-icerik">
+<p><strong>Moleküllerin Temel Özellikleri:</strong> İki veya daha fazla atomun kimyasal bağlarla bağlanarak oluşturduğu saf maddelerdir.</p>
+<details>
+<summary>🔹 Kimyasal Tür</summary>
+<p style="margin: 5px 0 0 0; font-size: 13px; color: #b0b0b0;">Etkileşimlerin olduğu atom, iyon, moleküller kimyasal türlerdendir.</p>
+</details>
+<details>
+<summary>🔹 Polar Bağ</summary>
+<p style="margin: 5px 0 0 0; font-size: 13px; color: #b0b0b0;">Farklı ametal atomları arasında oluşur (Örn: H<sub>2</sub>O).</p>
+</details>
+<details>
+<summary>🔹 Apolar Bağ</summary>
+<p style="margin: 5px 0 0 0; font-size: 13px; color: #b0b0b0;">Aynı ametal atomları arasında oluşur (Örn: O<sub>2</sub>).</p>
+</details>
+<details>
+<summary>🔹 İyonik Bağ</summary>
+<p style="margin: 5px 0 0 0; font-size: 13px; color: #b0b0b0;">Katyon anyon arası elektron alışverişine dayalı tuzlarda görülen elektrostatik kuvvettir.</p>
+</details>
+<details>
+<summary>🔹 Metal Bağ</summary>
+<p style="margin: 5px 0 0 0; font-size: 13px; color: #b0b0b0;">Serbest elektron denizi ile metal iyonları arasındadır.</p>
+</details>
+</div>
+</details>
+
+<button onclick="start('chemicalTypes')">🔮 Kimyasal Türler</button>
+<button onclick="start('polar')">⚛ Polar - Apolar</button>
+<button onclick="start('ionic')">⚡ İyonik Bağ</button>
+<button onclick="start('covalent')">🔗 Kovalent Bağ</button>
+<button onclick="start('metallic')">🪙 Metalik Bağ</button>
+</div>
+</div>
+
+<!-- GAME -->
+<div class="screen" id="game" style="display:none;">
+<div class="box">
+<div class="top">
+<div id="score">Skor: 0</div>
+<div class="timer" id="timer">10</div>
+</div>
+
+<div id="questionContainer">
+<div class="question-area">
+<div id="mainQuestionText"></div>
+<ul id="onculList" class="oncul-listesi"></ul>
+<div id="subQuestionText" style="font-weight: bold; margin-top: 10px;"></div>
+</div>
+
+<button onclick="ans(0)" id="a1"></button>
+<button onclick="ans(1)" id="a2"></button>
+<button onclick="ans(2)" id="a3"></button>
+<button onclick="ans(3)" id="a4"></button>
+<button onclick="ans(4)" id="a5"></button>
+</div>
+
+<div id="liveSolutionBox" class="live-solution"></div>
+
+<div class="nav-container">
+<button id="prevBtn" onclick="prevQuestion()">⬅ Geri</button>
+<button id="nextBtn" onclick="nextQuestion()">İleri ➡</button>
+</div>
+
+<button class="exitBtn" onclick="exitGame()">❌ Çık</button>
+</div>
+</div>
+
+<!-- ANALYSIS -->
+<div class="screen" id="analysis" style="display:none;">
+<div class="box">
+<h2>📊 Analiz</h2>
+<p id="result"></p>
+<button onclick="location.reload()">Tekrar Oyna</button>
+</div>
+</div>
+
+<script>
+/* BACKGROUND ANIMATION */
+const canvas = document.getElementById('bg-canvas');
+const ctx = canvas.getContext('2d');
+let atoms = [];
+const maxAtoms = 45; 
+
+function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+class Atom {
+    constructor() {
+        this.x = Math.random() * canvas.width;
+        this.y = Math.random() * canvas.height;
+        this.radius = Math.random() * 3.5 + 2.5; 
+        this.vx = (Math.random() - 0.5) * 1.0; 
+        this.vy = (Math.random() - 0.5) * 1.0; 
+    }
+    update() {
+        this.x += this.vx; this.y += this.vy;
+        if (this.x < 0 || this.x > canvas.width) this.vx *= -1;
+        if (this.y < 0 || this.y > canvas.height) this.vy *= -1;
+    }
+    draw() {
+        ctx.beginPath(); ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0, 255, 200, 0.8)'; ctx.fill();
+    }
+}
+for (let h = 0; h < maxAtoms; h++) atoms.push(new Atom());
+
+function animate() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    atoms.forEach(atom => { atom.update(); atom.draw(); });
+    for (let a = 0; a < atoms.length; a++) {
+        for (let b = a + 1; b < atoms.length; b++) {
+            const dx = atoms[a].x - atoms[b].x;
+            const dy = atoms[a].y - atoms[b].y;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            if (distance < 110) { 
+                ctx.beginPath(); ctx.moveTo(atoms[a].x, atoms[a].y); ctx.lineTo(atoms[b].x, atoms[b].y);
+                ctx.strokeStyle = `rgba(0, 255, 200, ${0.4 * (1 - distance / 110)})`; ctx.lineWidth = 1.2; ctx.stroke();
+            }
+        }
+    }
+    requestAnimationFrame(animate);
+}
+animate();
+
+/* BEEP AUDIO */
+let audio = new AudioContext();
+function beep(ok){
+    let o = audio.createOscillator(); let g = audio.createGain();
+    o.connect(g); g.connect(audio.destination);
+    o.frequency.value = ok ? 700 : 200; g.gain.value = 0.2;
+    o.start(); o.stop(audio.currentTime + 0.1);
+}
+
+/* DATA - ÖSYM Formatı ve 5 Şıklı Seçenek Havuzu */
+const data = {
+chemicalTypes:[
+    {
+        soru: "Maddeyi oluşturan tanecikler arasındaki etkileşimler ile ilgili;",
+        onculbasa: "yargılarından hangileri doğrudur?",
+        onculler: [
+            "Maddeleri bir arada tutan güç aralarındaki fiziksel veya kimyasal çekim kuvvetleridir.",
+            "Atomlar kararlı yapıya ulaşmak için bağ oluşturma eğilimindedirler.",
+            "Maddelerin erime ve kaynama noktaları bu çekim güçlerinden tamamen bağımsızdır."
+        ],
+        siklar: ["Yalnız I", "Yalnız III", "I ve II", "II ve III", "I, II ve III"],
+        dogru: "I ve II",
+        cozum: "Atomları ve maddeleri bir arada tutan güç, aralarındaki çekim kuvvetleridir. Tanecikler kararlı olmak için bağ yaparlar ve bu durum erime/kaynama noktalarını doğrudan etkiler."
+    },
+    {
+        soru: "Kimyasal türler arası etkileşimlerin sınıflandırılması sürecinde;",
+        onculbasa: "verilen türlerden hangileri arasında bağ oluşumu gerçekleşebilir?",
+        onculler: [
+            "Kararlı veya kararsız durumdaki atomlar",
+            "Artı veya eksi yüke sahip iyonlar",
+            "Nötr yapıda bulunan moleküller"
+        ],
+        siklar: ["Yalnız I", "Yalnız II", "I ve II", "II ve III", "I, II ve III"],
+        dogru: "I, II ve III",
+        cozum: "Kimyasal türler arası etkileşimler; kararlı/kararsız tüm atomlar, elektrik yüklü iyonlar ve nötr moleküllerin tamamı arasında meydana gelebilir."
+    },
+    {
+        soru: "Laboratuvarda incelenen bazı maddelerin kimyasal formülleri aşağıda verilmiştir;",
+        onculbasa: "Bu maddelerden hangileri 'İyon' sınıfına giren birer kimyasal türdür?",
+        onculler: [
+            "CO<sub>2</sub>",
+            "Cl<sup>-</sup>",
+            "NH<sub>4</sub><sup>+</sup>"
+        ],
+        siklar: ["Yalnız I", "Yalnız II", "I ve II", "II ve III", "I, II ve III"],
+        dogru: "II ve III",
+        cozum: "Cl<sup>-</sup> ve NH<sub>4</sub><sup>+</sup> üzerlerinde elektrik yükü (+/-) taşıyan birer 'İyon' iken; CO<sub>2</sub> (Karbondioksit) yüksüz bir 'Molekül'dür."
+    }
+],
+polar:[
+    {
+        soru: "Kimyasal bağların özellikleri incelenirken bazı moleküller tahtaya yazılıyor;",
+        onculbasa: "Buna göre verilen moleküllerden hangileri polar özellik gösterir?",
+        onculler: [
+            "O<sub>3</sub>",
+            "CO<sub>2</sub>",
+            "BeH<sub>2</sub>"
+        ],
+        siklar: ["Yalnız I", "Yalnız II", "I ve II", "II ve III", "I, II ve III"],
+        dogru: "Yalnız I",
+        cozum: "O<sub>3</sub> molekülü merkez atomdaki ortaklanmamış elektron çifti yüzünden polardır. CO<sub>2</sub> ve BeH<sub>2</sub> geometrik simetriden dolayı apolardır."
+    },
+    {
+        soru: "Kimyasal maddelerin molekül polarlıkları değerlendirildiğinde;",
+        onculbasa: "yukarıdaki maddelerden hangilerinin polar özellik taşımadığı (apolar olduğu) söylenir?",
+        onculler: [
+            "C<sub>5</sub>H<sub>12</sub>",
+            "HCl",
+            "H<sub>2</sub>O"
+        ],
+        siklar: ["Yalnız I", "Yalnız II", "I ve II", "I ve III", "I, II ve III"],
+        dogru: "Yalnız I",
+        cozum: "HCl ve H<sub>2</sub>O polar yapılardır. C<sub>5</sub>H<sub>12</sub> (Pentan) gibi sadece karbon ve hidrojenden oluşan hidrokarbonların tamamı apolardır."
+    }
+],
+ionic:[
+    {
+        soru: "Kimyasal formülleri verilen bazı maddeler aşağıda listelenmiştir;",
+        onculbasa: "Bu listedeki maddelerden hangileri iyonik bağlı bir bileşik sınıfına girmez?",
+        onculler: [
+            "CO<sub>2</sub>",
+            "NH<sub>4</sub>Cl",
+            "KCl"
+        ],
+        siklar: ["Yalnız I", "Yalnız II", "I ve II", "II ve III", "I, II ve III"],
+        dogru: "Yalnız I",
+        cozum: "NH<sub>4</sub>Cl and KCl iyonik kristal yapılardır. CO<sub>2</sub> ise sadece ametallerden oluşan kovalent yapılı bir gaz moleküldür."
+    }
+],
+covalent:[
+    {
+        soru: "Sanayide ve laboratuvarda sıklıkla kullanılan bazı maddelerin formülleri şöyledir;",
+        onculbasa: "Yukarıdaki maddelerin hangilerinde atomlar arasında kovalent bağ görünür?",
+        onculler: [
+            "H<sub>2</sub>",
+            "H<sub>2</sub>O",
+            "CH<sub>4</sub>"
+        ],
+        siklar: ["Yalnız I", "Yalnız II", "I ve II", "II ve III", "I, II ve III"],
+        dogru: "I, II ve III",
+        cozum: "H<sub>2</sub>, H<sub>2</sub>O ve CH<sub>4</sub> yapılarının tamamı sadece ametal atomlarından oluştuğu için kovalent bağ taşırlar."
+    }
+],
+/* YENİ KALİTELİ 5 METALİK BAĞ SORUSU BURAYA ENTEGRE EDİLDİ */
+metallic:[
+    {
+        soru: "Metal atomlarının kararlı yapılara ulaşmak için elektron verme eğilimleri yüksektir. Bu durum metal kristallerinde serbest hareket edebilen elektronların oluşmasına neden olur.",
+        onculbasa: "Buna göre metalik bağın doğası ile ilgili;",
+        onculler: [
+            "Metal katyonları ile serbest elektron denizi arasındaki elektrostatik çekim kuvvetidir.",
+            "Sadece farklı cins metal atomları arasında güçlü bir etkileşim olarak kurulur.",
+            "Değerlik elektronlarının boş değerlik orbitallerinde serbestçe dolaşması sonucu oluşur."
+        ],
+        siklar: ["Yalnız I", "Yalnız II", "I ve III", "II ve III", "I, II ve III"],
+        dogru: "I ve III",
+        cozum: "Metalik bağ, metal katyonları ile serbest elektron denizi arasındaki elektrostatik çekim kuvvetidir (I doğru). Hem saf metallerde hem de alaşımlarda oluşur (II yanlış). Temel sebebi boş orbitallerde serbestçe hareket eden değerlik elektronlarıdır (III doğru)."
+    },
+    {
+        soru: "Metallerin günlük hayatta ve endüstride çok sık kullanılmasının temel sebebi kendilerine has fiziksel özellikleridir.",
+        onculbasa: "Buna göre, metallere ait;",
+        onculler: [
+            "Isı ve elektrik akımını yüksek oranda iletme",
+            "Üzerlerine düşen ışığı yansıtarak parlak görünme",
+            "Tel ve levha haline getirilebilme, işlenebilme"
+        ],
+        siklar: ["Yalnız I", "Yalnız III", "I ve II", "II ve III", "I, II ve III"],
+        dogru: "I, II ve III",
+        cozum: "Serbest elektronların hareketliliği elektrik ve ısı iletkenliğini sağlar. Gelen ışığı absorbe edip tekrar geri yaymaları parlaklığa neden olur. Katyonların kayması esnasında yapıyı bir arada tutması ise işlenebilirlik sağlar. Üç özellik de elektron denizi modelinin sonucudur."
+    },
+    {
+        soru: "Aynı periyotta bulunan <sub>11</sub>Na, <sub>12</sub>Mg ve <sub>13</sub>Al metallerinin metalik bağ kuvvetleri birbirinden farklıdır.",
+        onculbasa: "Buna göre bu metallerin metalik bağ kuvvetlerinin karşılaştırılması aşağıdakilerin hangisinde doğru verilmiştir?",
+        onculler: [
+            "Na > Mg > Al",
+            "Al > Mg > Na",
+            "Mg > Al > Na",
+            "Al > Na > Mg",
+            "Na > Al > Mg"
+        ],
+        siklar: ["Na > Mg > Al", "Al > Mg > Na", "Mg > Al > Na", "Al > Na > Mg", "Na > Al > Mg"],
+        dogru: "Al > Mg > Na",
+        cozum: "Metalik bağ kuvveti; metal katyonunun yükü ile doğru, iyon yarıçapı ile ters orantılıdır. Aynı periyotta sağa doğru gidildikçe (Na'dan Al'ye) katyon yükü artar ve çap küçülür. Bu yüzden bağ kuvveti Al > Mg > Na şeklindedir."
+    },
+    {
+        soru: "Metaller elektrik akımını elektron hareketi ile iletirken, iyonik sıvı veya çözeltiler iyon hareketi ile iletir.",
+        onculbasa: "Metallerin elektrik iletkenliği ile ilgili;",
+        onculler: [
+            "Elektrik iletimi fiziksel bir olaydır ve kimyasal yapı bozulmaz.",
+            "Sıcaklık artırıldığında elektronların hareketi zorlaşacağı için iletkenlik azalır.",
+            "Elektrik akımı katyonların ters yöne göç etmesiyle taşınır."
+        ],
+        siklar: ["Yalnız I", "I ve II", "I ve III", "II ve III", "I, II ve III"],
+        dogru: "I ve II",
+        cozum: "Metallerde elektrik iletimi serbest elektronların hareketiyle (fiziksel olarak) gerçekleşir (I doğru). Sıcaklık arttıkça metal katyonlarının titreşimi artar ve elektronların akışını engeller, bu yüzden iletkenlik düşer (II doğru). Akımı katyonlar değil, elektron denizi taşır (III yanlış)."
+    },
+    {
+        soru: "Bir elementin metalik karakteri (metal özelliği gösterme eğilimi) ile metalik bağ kuvveti farklı kavramlardır.",
+        onculbasa: "Buna göre periyodik cetvelde aynı grupta yukarıdan aşağıya doğru inildikçe metalik karakter ve metalik bağ kuvveti nasıl değişir?",
+        onculler: [
+            "Metalik karakter yönü",
+            "Metalik bağ gücü yönü",
+            "Değerlik elektron dengesi"
+        ],
+        siklar: ["İkisi de artar", "İkisi de azalır", "Metalik karakter artar, Metalik bağ kuvveti azalır", "Metalik karakter azalır, Metalik bağ kuvveti artar", "Metalik karakter değişmez, Metalik bağ kuvveti artar"],
+        dogru: "Metalik karakter artar, Metalik bağ kuvveti azalır",
+        cozum: "Aşağı doğru çap büyüdüğü için elektron vermek kolaylaşır, bu da 'metalik karakteri' (aktifliği) artırır. Ancak çap büyüdüğü için elektron denizi katyonu sıkı tutamaz ve 'metalik bağ kuvveti' azalır."
+    }
+]
+};
+
+/* SYSTEM VARIABLES */
+let q = [];
+let i = 0;
+let score = 0;
+let correct = 0;
+let wrong = 0;
+let timer;
+let time = 10;
+
+let userAnswers = []; 
+
+/* 5 ŞIKLI ALFABETİK DİZİ */
+const sikHarfleri = ["A) ", "B) ", "C) ", "D) ", "E) "];
+const romaRakamlari = ["I. ", "II. ", "III. "];
+
+/* START GAME */
+function start(topic){
+    q = data[topic];
+    i = 0; score = 0; correct = 0; wrong = 0;
+    userAnswers = new Array(q.length).fill(null).map(() => ({
+        chosenIndex: null,
+        shuffledOptions: [],
+        answered: false
+    }));
+
+    home.style.display = "none";
+    analysis.style.display = "none";
+    game.style.display = "flex";
+
+    loadQuestion();
+}
+
+/* LOAD QUESTION */
+function loadQuestion(){
+    clearInterval(timer);
+    
+    document.getElementById("prevBtn").disabled = (i === 0);
+    document.getElementById("nextBtn").disabled = (i === q.length - 1 && !userAnswers[i].answered);
+
+    let d = q[i];
+    
+    document.getElementById("mainQuestionText").innerHTML = d.soru; 
+    document.getElementById("subQuestionText").innerHTML = d.onculbasa; 
+
+    let onculUl = document.getElementById("onculList");
+    onculUl.innerHTML = "";
+    if (d.onculler && d.onculler.length > 0) {
+        d.onculler.forEach((oncul, index) => {
+            let li = document.createElement("li");
+            li.innerHTML = `<b>${romaRakamlari[index]}</b> ${oncul}`;
+            onculUl.appendChild(li);
+        });
+    }
+
+    if (!userAnswers[i].shuffledOptions || userAnswers[i].shuffledOptions.length === 0) {
+        userAnswers[i].shuffledOptions = [...d.siklar].sort(() => Math.random() - 0.5);
+    }
+
+    let options = userAnswers[i].shuffledOptions;
+    
+    a1.innerHTML = sikHarfleri[0] + options[0]; 
+    a2.innerHTML = sikHarfleri[1] + options[1];
+    a3.innerHTML = sikHarfleri[2] + options[2];
+    a4.innerHTML = sikHarfleri[3] + options[3];
+    a5.innerHTML = sikHarfleri[4] + options[4];
+
+    [a1, a2, a3, a4, a5].forEach(btn => {
+        btn.className = "";
+        btn.disabled = false;
+    });
+
+    let solBox = document.getElementById("liveSolutionBox");
+
+    if (userAnswers[i].answered) {
+        let chosen = userAnswers[i].chosenIndex;
+        let correctText = d.dogru;
+
+        [a1, a2, a3, a4, a5].forEach((btn, index) => {
+            btn.disabled = true;
+            if (btn.innerHTML.substring(3) === correctText) btn.classList.add("correct-choice");
+            if (index === chosen && btn.innerHTML.substring(3) !== correctText) btn.classList.add("wrong-choice");
+        });
+
+        solBox.innerHTML = "<b>💡 Çözüm:</b><br>" + d.cozum;
+        solBox.style.display = "block";
+        document.getElementById("timer").innerText = "-";
+    } else {
+        solBox.style.display = "none";
+        time = 40;
+        document.getElementById("timer").innerText = time;
+
+        timer = setInterval(() => {
+            time--;
+            document.getElementById("timer").innerText = time;
+            if(time <= 0){
+                clearInterval(timer);
+                autoWrongTimeout();
+            }
+        }, 1000);
+    }
+}
+
+/* ANSWER CLICK */
+function ans(n){
+    if (userAnswers[i].answered) return;
+    clearInterval(timer);
+
+    let d = q[i];
+    let options = userAnswers[i].shuffledOptions;
+    userAnswers[i].chosenIndex = n;
+    userAnswers[i].answered = true;
+
+    if (options[n] === d.dogru) {
+        score += 10;
+        correct++;
+    } else {
+        score -= 10; 
+        wrong++;
+        popupWrong(); 
+        beep(false);
+    }
+
+    document.getElementById("score").innerText = "Skor: " + score;
+    loadQuestion();
+
+    if (userAnswers.every(ans => ans.answered)) {
+        setTimeout(endGame, 1500);
+    }
+}
+
+/* TIMEOUT AUTOMATIC WRONG */
+function autoWrongTimeout() {
+    userAnswers[i].chosenIndex = -1; 
+    userAnswers[i].answered = true;
+    score -= 10; 
+    wrong++;
+    popupWrong();
+    beep(false);
+    
+    document.getElementById("score").innerText = "Skor: " + score;
+    loadQuestion();
+
+    if (userAnswers.every(ans => ans.answered)) {
+        setTimeout(endGame, 1500);
+    }
+}
+
+/* ONLY WRONG ANIMATION POPUP */
+function popupWrong(){
+    let p = document.getElementById("popup");
+    p.style.display = "block";
+    setTimeout(() => { p.style.display = "none"; }, 500);
+}
+
+/* NAVIGATION BUTTON ACTIONS */
+function prevQuestion() {
+    if (i > 0) { i--; loadQuestion(); }
+}
+
+function nextQuestion() {
+    if (i < q.length - 1) { i++; loadQuestion(); }
+}
+
+/* EXIT GAME */
+function exitGame(){
+    clearInterval(timer);
+    game.style.display = "none";
+    home.style.display = "flex";
+}
+
+/* END GAME & ANALYSIS */
+function endGame(){
+    clearInterval(timer);
+    game.style.display = "none";
+    analysis.style.display = "flex";
+    document.getElementById("result").innerHTML =
+        "✔ Doğru: " + correct + "<br><br>" +
+        "✖ Yanlış: " + wrong + "<br><br>" +
+        "🏆 Toplam Skor: " + score;
+}
+
+/* ELEMENT VARIABLES */
+let home = document.getElementById("home");
+let game = document.getElementById("game");
+let analysis = document.getElementById("analysis");
+let a1 = document.getElementById("a1");
+let a2 = document.getElementById("a2");
+let a3 = document.getElementById("a3");
+let a4 = document.getElementById("a4");
+let a5 = document.getElementById("a5");
+let timerEl = document.getElementById("timer");
+</script>
+
+</body>
+</html>
